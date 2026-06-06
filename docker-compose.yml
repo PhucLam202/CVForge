@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cvforge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: cvforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - cvforge_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cvforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    image: migrate/migrate:v4.17.1
+    container_name: cvforge-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/cvforge?sslmode=disable
+      - up
+
+  api:
+    build: .
+    container_name: cvforge-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_PORT: ${APP_PORT:-8080}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/cvforge?sslmode=disable
+    ports:
+      - "${API_HOST_PORT:-8080}:8080"
+
+  seed:
+    build: .
+    container_name: cvforge-seed
+    profiles:
+      - seed
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/cvforge?sslmode=disable
+    command: ["/app/seed"]
+
+volumes:
+  cvforge_pg_data:

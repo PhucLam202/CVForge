@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS ai_usage_logs;
+DROP TABLE IF EXISTS ai_reviews;
+DROP TABLE IF EXISTS cv_certificates;
+DROP TABLE IF EXISTS cv_projects;
+DROP TABLE IF EXISTS cv_skills;
+DROP TABLE IF EXISTS cv_educations;
+DROP TABLE IF EXISTS cv_experiences;
+DROP TABLE IF EXISTS cv_profiles;
+DROP TABLE IF EXISTS cvs;
+DROP TABLE IF EXISTS templates;
+DROP TABLE IF EXISTS refresh_tokens;
+DROP TABLE IF EXISTS users;
+DROP EXTENSION IF EXISTS "uuid-ossp";

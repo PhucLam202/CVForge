@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+
+bin/
+logs/
+*.log
+
+.DS_Store
+
+cvforge_pg_data/
+
+coverage.out
+tmp/

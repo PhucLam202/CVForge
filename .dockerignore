@@ -1,0 +1,7 @@
+.git
+.env
+bin
+cvforge_pg_data
+*.log
+Dockerfile
+docker-compose*.yml
