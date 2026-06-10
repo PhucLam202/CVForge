@@ -113,6 +113,15 @@ func (s *service) Duplicate(ctx context.Context, userID uuid.UUID, cvID uuid.UUI
 			return CV{}, apperr.Internal(err)
 		}
 	}
+	if source.EditorState != nil {
+		if _, err := s.repo.saveEditorState(ctx, copyCV.ID, *source.EditorState); err != nil {
+			return CV{}, apperr.Internal(err)
+		}
+	} else {
+		if _, err := s.repo.saveEditorState(ctx, copyCV.ID, defaultEditorState()); err != nil {
+			return CV{}, apperr.Internal(err)
+		}
+	}
 	return copyCV, nil
 }
 
@@ -131,6 +140,17 @@ func (s *service) Publish(ctx context.Context, userID uuid.UUID, cvID uuid.UUID,
 		}
 	}
 	out, err := s.repo.setPublic(ctx, userID, cvID, input)
+	return out, wrapStaleWrite(err, "CV not found")
+}
+
+func (s *service) UpdateEditorState(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input EditorStateRequest) (EditorState, error) {
+	if err := s.requireOwner(ctx, userID, cvID); err != nil {
+		return EditorState{}, err
+	}
+	if err := validateEditorState(input); err != nil {
+		return EditorState{}, err
+	}
+	out, err := s.repo.updateEditorState(ctx, userID, cvID, input)
 	return out, wrapStaleWrite(err, "CV not found")
 }
 
@@ -316,6 +336,51 @@ func validateExperience(input ExperienceRequest) error {
 		return apperr.New(400, "VALIDATION_ERROR", "endDate must be null when isCurrent is true")
 	}
 	return validateArrays(input.Achievements, input.TechStack)
+}
+
+func validateEditorState(input EditorStateRequest) error {
+	if err := validateJSONValue(input.SectionOrder, "sectionOrder", true); err != nil {
+		return err
+	}
+	if err := validateJSONValue(input.SectionDisplayByID, "sectionDisplayById", false); err != nil {
+		return err
+	}
+	if err := validateJSONValue(input.TextStyles, "textStyles", false); err != nil {
+		return err
+	}
+	if input.LayoutDensity == "" || input.HeaderLayout == "" || input.PageLayout == "" {
+		return apperr.New(400, "VALIDATION_ERROR", "layoutDensity, headerLayout, and pageLayout are required")
+	}
+	return nil
+}
+
+func validateJSONValue(raw json.RawMessage, field string, array bool) error {
+	if len(raw) == 0 {
+		return apperr.New(400, "VALIDATION_ERROR", field+" is required")
+	}
+	if array {
+		var value []any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return apperr.New(400, "VALIDATION_ERROR", field+" must be a JSON array")
+		}
+		return nil
+	}
+	var value map[string]any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return apperr.New(400, "VALIDATION_ERROR", field+" must be a JSON object")
+	}
+	return nil
+}
+
+func defaultEditorState() EditorState {
+	return EditorState{
+		SectionOrder:       json.RawMessage("[]"),
+		SectionDisplayByID: json.RawMessage("{}"),
+		LayoutDensity:      "comfortable",
+		HeaderLayout:       "stacked",
+		PageLayout:         "a4",
+		TextStyles:         json.RawMessage("{}"),
+	}
 }
 
 func validateArrays(values ...json.RawMessage) error {

@@ -95,6 +95,19 @@ type CvCertificate struct {
 	DeletedAt     pgtype.Timestamptz `db:"deleted_at" json:"deleted_at"`
 }
 
+type CvEditorState struct {
+	CvID               uuid.UUID          `db:"cv_id" json:"cv_id"`
+	SectionOrder       json.RawMessage    `db:"section_order" json:"section_order"`
+	SectionDisplayByID json.RawMessage    `db:"section_display_by_id" json:"section_display_by_id"`
+	LayoutDensity      string             `db:"layout_density" json:"layout_density"`
+	HeaderLayout       string             `db:"header_layout" json:"header_layout"`
+	PageLayout         string             `db:"page_layout" json:"page_layout"`
+	TextStyles         json.RawMessage    `db:"text_styles" json:"text_styles"`
+	FontFamily         pgtype.Text        `db:"font_family" json:"font_family"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
 type CvEducation struct {
 	ID           uuid.UUID          `db:"id" json:"id"`
 	CvID         uuid.UUID          `db:"cv_id" json:"cv_id"`

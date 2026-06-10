@@ -102,6 +102,14 @@ WHERE id = $1 AND user_id = $2 AND version = $4 AND deleted_at IS NULL
 RETURNING id, user_id, title, slug, target_role, target_level, target_country, language,
           template_code, theme_color, cover_image_url, is_public, version, created_at, updated_at;
 
+-- Increments the CV version after an editor-state save succeeds.
+-- name: BumpCVVersion :one
+UPDATE cvs
+SET version = version + 1,
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND version = $3 AND deleted_at IS NULL
+RETURNING id, user_id, version;
+
 -- Publishes or unpublishes a CV after the service validates publish rules.
 -- name: SetCVPublicStatus :one
 UPDATE cvs

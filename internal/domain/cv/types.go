@@ -32,11 +32,25 @@ type CV struct {
 type FullCV struct {
 	CV           CV            `json:"cv"`
 	Profile      *Profile      `json:"profile,omitempty"`
+	EditorState  *EditorState  `json:"editorState,omitempty"`
 	Experiences  []Experience  `json:"experiences"`
 	Educations   []Education   `json:"educations"`
 	Skills       []Skill       `json:"skills"`
 	Projects     []Project     `json:"projects"`
 	Certificates []Certificate `json:"certificates"`
+}
+
+// EditorState stores the visual layout state needed to restore the CV editor.
+type EditorState struct {
+	SectionOrder       json.RawMessage `json:"sectionOrder"`
+	SectionDisplayByID json.RawMessage `json:"sectionDisplayById"`
+	LayoutDensity      string          `json:"layoutDensity"`
+	HeaderLayout       string          `json:"headerLayout"`
+	PageLayout         string          `json:"pageLayout"`
+	TextStyles         json.RawMessage `json:"textStyles"`
+	FontFamily         *string         `json:"fontFamily,omitempty"`
+	CreatedAt          time.Time       `json:"createdAt"`
+	UpdatedAt          time.Time       `json:"updatedAt"`
 }
 
 // ExportPDFRequest selects private CVs owned by the current user for download.
@@ -78,6 +92,19 @@ type UpdateMetaRequest struct {
 type PublishRequest struct {
 	IsPublic bool `json:"isPublic"`
 	Version  int  `json:"version" validate:"required,min=1"`
+}
+
+// EditorStateRequest saves the editor layout and text styling state. Editor
+// state is intentionally not version-locked with CV content edits.
+type EditorStateRequest struct {
+	SectionOrder       json.RawMessage `json:"sectionOrder" validate:"required"`
+	SectionDisplayByID json.RawMessage `json:"sectionDisplayById" validate:"required"`
+	LayoutDensity      string          `json:"layoutDensity" validate:"required,max=50"`
+	HeaderLayout       string          `json:"headerLayout" validate:"required,max=50"`
+	PageLayout         string          `json:"pageLayout" validate:"required,max=50"`
+	TextStyles         json.RawMessage `json:"textStyles" validate:"required"`
+	FontFamily         *string         `json:"fontFamily" validate:"omitempty,max=100"`
+	Version            int             `json:"version"`
 }
 
 // SetTemplateRequest changes the selected template and protects against stale

@@ -103,6 +103,23 @@ This document summarizes the available endpoints, request data, response shape, 
 }
 ```
 
+#### EditorStateRequest
+```json
+{
+  "sectionOrder": ["summary", "experience", "projects"],
+  "sectionDisplayById": {
+    "summary": "compactList",
+    "experience": "cards"
+  },
+  "layoutDensity": "comfortable",
+  "headerLayout": "stacked",
+  "pageLayout": "a4",
+  "textStyles": {},
+  "fontFamily": "Hanken Grotesk",
+  "version": 3
+}
+```
+
 #### PublishRequest
 ```json
 {
@@ -229,7 +246,27 @@ This document summarizes the available endpoints, request data, response shape, 
   "language": "en",
   "templateCode": "modern-01",
   "themeColor": "blue",
+  "coverImageUrl": "https://example.com/cover.png",
   "isPublic": false,
+  "version": 3,
+  "createdAt": "...",
+  "updatedAt": "..."
+}
+```
+
+### EditorState
+```json
+{
+  "sectionOrder": ["summary", "experience", "projects"],
+  "sectionDisplayById": {
+    "summary": "compactList",
+    "experience": "cards"
+  },
+  "layoutDensity": "comfortable",
+  "headerLayout": "stacked",
+  "pageLayout": "a4",
+  "textStyles": {},
+  "fontFamily": "Hanken Grotesk",
   "createdAt": "...",
   "updatedAt": "..."
 }
@@ -240,6 +277,7 @@ This document summarizes the available endpoints, request data, response shape, 
 {
   "cv": {},
   "profile": {},
+  "editorState": {},
   "experiences": [],
   "educations": [],
   "skills": [],
@@ -473,7 +511,7 @@ Response:
 - new CV
 
 Business rules:
-- duplicates profile and all sections
+- duplicates profile, editor state, and all sections
 
 #### `PUT /cvs/{id}/publish`
 
@@ -517,6 +555,19 @@ Response:
 
 Business rules:
 - theme color must be supported by selected template
+
+#### `PUT /cvs/{id}/editor-state`
+
+Body:
+- `EditorStateRequest`
+
+Response:
+- 200 OK
+- Editor state
+
+Business rules:
+- update uses CV version to prevent stale writes
+- editor state is persisted separately from CV metadata
 
 #### `PUT /cvs/{id}/profile`
 

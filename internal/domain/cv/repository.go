@@ -59,6 +59,9 @@ func (r *repo) create(ctx context.Context, userID uuid.UUID, input CreateRequest
 		if _, err := q.CreateEmptyProfile(ctx, row.ID); err != nil {
 			return err
 		}
+		if _, err := q.CreateEmptyCVEditorState(ctx, row.ID); err != nil {
+			return err
+		}
 		out = cvFromCreate(row)
 		return nil
 	})
@@ -165,6 +168,10 @@ func (r *repo) templateColors(ctx context.Context, code string) ([]string, bool,
 }
 
 func (r *repo) full(ctx context.Context, meta CV) (FullCV, error) {
+	editorState, editorStateErr := r.queries.GetCVEditorState(ctx, meta.ID)
+	if editorStateErr != nil && editorStateErr != pgx.ErrNoRows {
+		return FullCV{}, editorStateErr
+	}
 	profile, err := r.queries.GetCVProfile(ctx, meta.ID)
 	if err != nil && err != pgx.ErrNoRows {
 		return FullCV{}, err
@@ -195,9 +202,18 @@ func (r *repo) full(ctx context.Context, meta CV) (FullCV, error) {
 		mapped := profileFromDB(profile)
 		p = &mapped
 	}
+	var es *EditorState
+	if editorStateErr != pgx.ErrNoRows {
+		mapped := editorStateFromDB(editorState)
+		es = &mapped
+	} else {
+		mapped := defaultEditorState()
+		es = &mapped
+	}
 	return FullCV{
 		CV:           meta,
 		Profile:      p,
+		EditorState:  es,
 		Experiences:  mapExperiences(exps),
 		Educations:   mapEducations(edus),
 		Skills:       mapSkills(skills),
@@ -223,6 +239,22 @@ func (r *repo) upsertProfile(ctx context.Context, cvID uuid.UUID, input ProfileR
 		return Profile{}, err
 	}
 	return profileFromDB(row), nil
+}
+
+func (r *repo) saveEditorState(ctx context.Context, cvID uuid.UUID, state EditorState) (EditorState, error) {
+	row, err := r.queries.UpsertCVEditorState(ctx, editorStateParams(cvID, state))
+	if err != nil {
+		return EditorState{}, err
+	}
+	return editorStateFromDB(row), nil
+}
+
+func (r *repo) updateEditorState(ctx context.Context, _ uuid.UUID, cvID uuid.UUID, input EditorStateRequest) (EditorState, error) {
+	row, err := r.queries.UpsertCVEditorState(ctx, editorStateParamsFromRequest(cvID, input))
+	if err != nil {
+		return EditorState{}, err
+	}
+	return editorStateFromDB(row), nil
 }
 
 func (r *repo) createExperience(ctx context.Context, cvID uuid.UUID, input ExperienceRequest) (Experience, error) {
@@ -387,6 +419,20 @@ func certificateFromDB(r db.CvCertificate) Certificate {
 	return Certificate{ID: r.ID, CVID: r.CvID, Name: r.Name, Issuer: pgconv.TextPtr(r.Issuer), IssuedDate: datePtr(r.IssuedDate), CredentialURL: pgconv.TextPtr(r.CredentialUrl), Description: pgconv.TextPtr(r.Description), SortOrder: int(r.SortOrder)}
 }
 
+func editorStateFromDB(r db.CvEditorState) EditorState {
+	return EditorState{
+		SectionOrder:       jsonArray(r.SectionOrder),
+		SectionDisplayByID: jsonArray(r.SectionDisplayByID),
+		LayoutDensity:      r.LayoutDensity,
+		HeaderLayout:       r.HeaderLayout,
+		PageLayout:         r.PageLayout,
+		TextStyles:         jsonArray(r.TextStyles),
+		FontFamily:         pgconv.TextPtr(r.FontFamily),
+		CreatedAt:          r.CreatedAt.Time,
+		UpdatedAt:          r.UpdatedAt.Time,
+	}
+}
+
 func mapExperiences(rows []db.CvExperience) []Experience {
 	items := make([]Experience, 0, len(rows))
 	for _, row := range rows {
@@ -424,3 +470,29 @@ func mapCertificates(rows []db.CvCertificate) []Certificate {
 }
 
 func datePtr(value pgtype.Date) *time.Time { return pgconv.DatePtr(value) }
+
+func editorStateParams(cvID uuid.UUID, state EditorState) db.UpsertCVEditorStateParams {
+	return db.UpsertCVEditorStateParams{
+		CvID:               cvID,
+		SectionOrder:       jsonArray(state.SectionOrder),
+		SectionDisplayByID: jsonArray(state.SectionDisplayByID),
+		LayoutDensity:      state.LayoutDensity,
+		HeaderLayout:       state.HeaderLayout,
+		PageLayout:         state.PageLayout,
+		TextStyles:         jsonArray(state.TextStyles),
+		FontFamily:         pgconv.Text(state.FontFamily),
+	}
+}
+
+func editorStateParamsFromRequest(cvID uuid.UUID, input EditorStateRequest) db.UpsertCVEditorStateParams {
+	return db.UpsertCVEditorStateParams{
+		CvID:               cvID,
+		SectionOrder:       jsonArray(input.SectionOrder),
+		SectionDisplayByID: jsonArray(input.SectionDisplayByID),
+		LayoutDensity:      input.LayoutDensity,
+		HeaderLayout:       input.HeaderLayout,
+		PageLayout:         input.PageLayout,
+		TextStyles:         jsonArray(input.TextStyles),
+		FontFamily:         pgconv.Text(input.FontFamily),
+	}
+}

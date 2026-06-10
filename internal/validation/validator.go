@@ -1,6 +1,11 @@
 package validation
 
-import "github.com/go-playground/validator/v10"
+import (
+	"reflect"
+	"strings"
+
+	"github.com/go-playground/validator/v10"
+)
 
 type FieldError struct {
 	Field   string `json:"field"`
@@ -18,9 +23,33 @@ func New() *Validator {
 	return &Validator{validator: validator.New()}
 }
 
+// nilifyEmptyStringPtrs walks every *string field in a struct and sets it to
+// nil when the dereferenced value is empty or blank. This prevents
+// validate:"omitempty,url|email" from failing on "" sent by the frontend.
+func nilifyEmptyStringPtrs(v interface{}) {
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+		return
+	}
+	rv = rv.Elem()
+	if rv.Kind() != reflect.Struct {
+		return
+	}
+	strPtrType := reflect.TypeOf((*string)(nil))
+	for i := 0; i < rv.NumField(); i++ {
+		field := rv.Field(i)
+		if field.Type() == strPtrType && !field.IsNil() {
+			if strings.TrimSpace(field.Elem().String()) == "" {
+				field.Set(reflect.Zero(strPtrType))
+			}
+		}
+	}
+}
+
 // Validate returns nil for valid input, otherwise a list of field-level errors
 // that can be passed directly to the API response.
 func (v *Validator) Validate(input interface{}) []FieldError {
+	nilifyEmptyStringPtrs(input)
 	if err := v.validator.Struct(input); err != nil {
 		errs := err.(validator.ValidationErrors)
 		out := make([]FieldError, 0, len(errs))

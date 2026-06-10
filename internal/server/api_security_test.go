@@ -66,6 +66,7 @@ func TestPrivateAPIRoutesRequireAccessToken(t *testing.T) {
 		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/publish"},
 		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/template"},
 		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/theme"},
+		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/editor-state"},
 		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/profile"},
 		{http.MethodPost, "/api/v1/cvs/" + testCVID.String() + "/experiences"},
 		{http.MethodPut, "/api/v1/cvs/" + testCVID.String() + "/experiences/" + testItemID.String()},
@@ -269,7 +270,7 @@ func TestAllowedOriginPreflightUsesConfiguredCORS(t *testing.T) {
 	assertHeader(t, res, "Access-Control-Allow-Origin", "https://app.example.com")
 }
 
-func TestAuditMiddlewareAddsTraceAndLogIDs(t *testing.T) {
+func TestAuditMiddlewareAddsTraceID(t *testing.T) {
 	auditWriter := &mockAuditWriter{}
 	router := newTestRouterWithAudit(t, auditWriter)
 
@@ -287,11 +288,7 @@ func TestAuditMiddlewareAddsTraceAndLogIDs(t *testing.T) {
 	if env.TraceID == "" {
 		t.Fatal("expected traceId in response body")
 	}
-	if env.LogID == "" {
-		t.Fatal("expected logId in response body")
-	}
 	assertHeader(t, res, "X-Trace-Id", env.TraceID)
-	assertHeader(t, res, "X-Log-Id", env.LogID)
 
 	if auditWriter.last.ID == uuid.Nil {
 		t.Fatal("expected audit log writer to receive log id")
@@ -493,6 +490,10 @@ func (m *mockCVService) Duplicate(ctx context.Context, userID uuid.UUID, cvID uu
 
 func (m *mockCVService) Publish(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input cv.PublishRequest) (cv.CV, error) {
 	return cv.CV{ID: cvID, UserID: userID, Title: "Backend CV", Slug: "backend-cv", Language: "en", IsPublic: input.IsPublic}, nil
+}
+
+func (m *mockCVService) UpdateEditorState(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input cv.EditorStateRequest) (cv.EditorState, error) {
+	return cv.EditorState{LayoutDensity: input.LayoutDensity, HeaderLayout: input.HeaderLayout, PageLayout: input.PageLayout, SectionOrder: input.SectionOrder, SectionDisplayByID: input.SectionDisplayByID, TextStyles: input.TextStyles, FontFamily: input.FontFamily}, nil
 }
 
 func (m *mockCVService) SetTemplate(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input cv.SetTemplateRequest) (cv.CV, error) {

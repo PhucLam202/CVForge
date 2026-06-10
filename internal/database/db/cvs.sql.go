@@ -12,6 +12,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bumpCVVersion = `-- name: BumpCVVersion :one
+UPDATE cvs
+SET version = version + 1,
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND version = $3 AND deleted_at IS NULL
+RETURNING id, user_id, version
+`
+
+type BumpCVVersionParams struct {
+	ID      uuid.UUID `db:"id" json:"id"`
+	UserID  uuid.UUID `db:"user_id" json:"user_id"`
+	Version int32     `db:"version" json:"version"`
+}
+
+type BumpCVVersionRow struct {
+	ID      uuid.UUID `db:"id" json:"id"`
+	UserID  uuid.UUID `db:"user_id" json:"user_id"`
+	Version int32     `db:"version" json:"version"`
+}
+
+// Increments the CV version after an editor-state save succeeds.
+func (q *Queries) BumpCVVersion(ctx context.Context, arg BumpCVVersionParams) (BumpCVVersionRow, error) {
+	row := q.db.QueryRow(ctx, bumpCVVersion, arg.ID, arg.UserID, arg.Version)
+	var i BumpCVVersionRow
+	err := row.Scan(&i.ID, &i.UserID, &i.Version)
+	return i, err
+}
+
 const countUserCVs = `-- name: CountUserCVs :one
 SELECT COUNT(*)::int
 FROM cvs

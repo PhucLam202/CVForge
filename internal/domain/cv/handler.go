@@ -37,6 +37,7 @@ func (h Handler) PrivateRoutes(accessSecret string) chi.Router {
 	r.Put("/{id}/publish", h.publish)
 	r.Put("/{id}/template", h.setTemplate)
 	r.Put("/{id}/theme", h.setTheme)
+	r.Put("/{id}/editor-state", h.updateEditorState)
 	r.Put("/{id}/profile", h.upsertProfile)
 	r.Post("/{id}/experiences", h.createExperience)
 	r.Put("/{id}/experiences/{itemID}", h.updateExperience)
@@ -226,6 +227,23 @@ func (h Handler) setTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.OK(w, "CV theme updated", out)
+}
+
+func (h Handler) updateEditorState(w http.ResponseWriter, r *http.Request) {
+	userID, cvID, ok := h.userAndCV(w, r)
+	if !ok {
+		return
+	}
+	var input EditorStateRequest
+	if !h.decodeAndValidate(w, r, &input) {
+		return
+	}
+	out, err := h.service.UpdateEditorState(r.Context(), userID, cvID, input)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	response.OK(w, "Editor state updated successfully", out)
 }
 
 func (h Handler) upsertProfile(w http.ResponseWriter, r *http.Request) {

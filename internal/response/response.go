@@ -12,7 +12,6 @@ type Envelope struct {
 	Data    interface{} `json:"data,omitempty"`
 	Errors  interface{} `json:"errors,omitempty"`
 	TraceID string      `json:"traceId,omitempty"`
-	LogID   string      `json:"logId,omitempty"`
 }
 
 // PageMeta describes pagination details returned by list endpoints.

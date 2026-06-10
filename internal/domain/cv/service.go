@@ -18,6 +18,7 @@ type Service interface {
 	Delete(ctx context.Context, userID uuid.UUID, cvID uuid.UUID) error
 	Duplicate(ctx context.Context, userID uuid.UUID, cvID uuid.UUID) (CV, error)
 	Publish(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input PublishRequest) (CV, error)
+	UpdateEditorState(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input EditorStateRequest) (EditorState, error)
 	SetTemplate(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input SetTemplateRequest) (CV, error)
 	SetTheme(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input SetThemeRequest) (CV, error)
 	UpsertProfile(ctx context.Context, userID uuid.UUID, cvID uuid.UUID, input ProfileRequest) (Profile, error)

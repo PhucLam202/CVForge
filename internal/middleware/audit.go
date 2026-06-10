@@ -56,7 +56,8 @@ func LogID(ctx context.Context) (uuid.UUID, bool) {
 }
 
 // Audit records a redacted snapshot of the request and response after the
-// handler finishes. It also injects traceId/logId into the JSON envelope.
+// handler finishes. It injects traceId into the JSON envelope and keeps logId
+// in headers/audit storage for internal debugging.
 func Audit(writer audit.Writer, logger *slog.Logger) func(http.Handler) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
@@ -87,7 +88,7 @@ func Audit(writer audit.Writer, logger *slog.Logger) func(http.Handler) http.Han
 			writeTraceID := traceID
 			writeLogID := ""
 			if writer != nil {
-				augmented, _ := augmentEnvelope(recorder.body.Bytes(), traceID, logID.String())
+				responseBody, _ := augmentEnvelope(recorder.body.Bytes(), traceID)
 				if _, err := writer.WriteRequestLog(context.WithoutCancel(ctx), audit.RequestLog{
 					ID:           logID,
 					TraceID:      traceID,
@@ -101,9 +102,9 @@ func Audit(writer audit.Writer, logger *slog.Logger) func(http.Handler) http.Han
 					ClientIP:     clientIP(r),
 					UserAgent:    r.UserAgent(),
 					RequestBody:  requestBody,
-					ResponseBody: redactBody(augmented),
-					ErrorCode:    responseCodeFromBody(augmented, status),
-					ErrorMessage: responseMessageFromBody(augmented, status),
+					ResponseBody: redactBody(responseBody),
+					ErrorCode:    responseCodeFromBody(responseBody, status),
+					ErrorMessage: responseMessageFromBody(responseBody, status),
 					CreatedAt:    time.Now(),
 				}); err != nil {
 					logger.Warn("audit log write failed", "trace_id", traceID, "error", err.Error())
@@ -112,7 +113,7 @@ func Audit(writer audit.Writer, logger *slog.Logger) func(http.Handler) http.Han
 					writeLogID = logID.String()
 				}
 			}
-			responseBytes, _ := augmentEnvelope(recorder.body.Bytes(), writeTraceID, writeLogID)
+			responseBytes, _ := augmentEnvelope(recorder.body.Bytes(), writeTraceID)
 			if len(responseBytes) == 0 && recorder.body.Len() > 0 {
 				responseBytes = recorder.body.Bytes()
 			}
@@ -158,7 +159,7 @@ func (w *bufferedResponseWriter) Write(p []byte) (int, error) {
 	return w.body.Write(p)
 }
 
-func augmentEnvelope(body []byte, traceID string, logID string) ([]byte, bool) {
+func augmentEnvelope(body []byte, traceID string) ([]byte, bool) {
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 {
 		return body, false
@@ -168,8 +169,7 @@ func augmentEnvelope(body []byte, traceID string, logID string) ([]byte, bool) {
 		return body, false
 	}
 	env.TraceID = traceID
-	env.LogID = logID
-	out, err := json.Marshal(redactEnvelope(env))
+	out, err := json.Marshal(env)
 	if err != nil {
 		return body, false
 	}
@@ -252,12 +252,6 @@ func responseMessageFromBody(body []byte, status int) string {
 		return http.StatusText(status)
 	}
 	return ""
-}
-
-func redactEnvelope(env response.Envelope) response.Envelope {
-	env.Data = redactValue(env.Data)
-	env.Errors = redactValue(env.Errors)
-	return env
 }
 
 func redactBody(body []byte) string {
